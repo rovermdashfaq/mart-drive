@@ -410,18 +410,8 @@ html.has-session.app-locked body{overflow:hidden}
 <h1>One secure workspace for your files, notes and team</h1>
 <p>MART Drive is a cloud storage and collaboration web app. Upload files to your own Google Drive, organize them in folders, share them with your team or organization, and keep notes and web links with live previews, all in one place.</p>
 <div id="invite-banner" class="ld-note" style="display:none;margin-bottom:14px;color:var(--blue);font-weight:600;font-size:15px">You have been invited to join an organization. Log in or sign up to send your join request.</div>
-<div class="ld-cta"><button class="btn btn-primary ld-btn-lg" onclick="signIn()">Sign up with Google</button><button class="btn ld-btn-lg" onclick="signIn()">Log in with Google</button></div>
-<div style="min-height:0vh; display:flex; align-items:center; justify-content:center;">
-  <div class="ma-card" id="ma-card">
-<div class="ma-seg"><span class="ma-ind" id="ma-ind"></span><button type="button" id="em-tab-in" class="on">Log in</button><button type="button" id="em-tab-up">Sign up</button></div>
-<div class="ma-field"><input id="em-email" type="email" placeholder=" " autocomplete="email" inputmode="email"><label for="em-email">Gmail address</label></div>
-<p class="ma-hint" id="em-hint">Type your Gmail address. You will enter your existing Google password on Google’s secure page.</p>
-<button class="ma-primary" id="em-go" type="button"><span class="ma-spin"></span><span id="em-go-label">Continue with Google</span></button>
-<div class="ma-or">or</div>
-<button class="ma-ghost" id="em-passkey" type="button">Sign in with passkey</button>
-<div id="em-msg" class="ma-msg" role="status"></div>
-</div></div>
-<div class="ld-note">Free to use. Sign in with your Gmail address and your existing Google password.<br>By continuing you agree to our <a href="terms_conditions.html">Terms &amp; Conditions</a> and <a href="privacy_policy.html">Privacy Policy</a>.</div>
+<div class="ld-cta"><button class="btn btn-primary ld-btn-lg" onclick="signIn()">Continue with Google</button></div>
+<div class="ld-note">Free to use. Sign in with your Google account.<br>By continuing you agree to our <a href="terms_conditions.html">Terms &amp; Conditions</a> and <a href="privacy_policy.html">Privacy Policy</a>.</div>
 </section>
 
 <section id="features" class="ld-sec ld-wrap">
@@ -1057,11 +1047,6 @@ async function pkLogin(){
 }
 
 /* ---- Bind the email form (v2) ---- */
-$('em-tab-in').onclick=()=>emSetMode('in');
-$('em-tab-up').onclick=()=>emSetMode('up');
-$('em-go').onclick=emGoogle;
-$('em-passkey').onclick=pkLogin;
-$('em-email').addEventListener('keydown',e=>{if(e.key==='Enter')emGoogle()});
 
 const dh=()=>({Authorization:`Bearer ${accessToken}`,'Content-Type':'application/json'});
 window.signIn=async()=>{try{const r=await signInWithPopup(auth,makeProvider());saveToken(GoogleAuthProvider.credentialFromResult(r).accessToken,r.user.uid)}catch(e){toast(e.code==='auth/account-exists-with-different-credential'?'This email already has a password account. Log in with your email and password instead.':e.message,'error')}};
