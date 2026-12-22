@@ -1284,6 +1284,68 @@ function actTools(){
 }}
 }
 
+
+/* ===== Admin Console ===== */
+{
+const SUPER='rovermdashfaq@gmail.com',cache={};
+const load=async c=>cache[c]||=getDocs(collection(db,c)).then(s=>s.docs.map(d=>({...d.data(),_id:d.id}))).catch(e=>{delete cache[c];throw e});
+const ms=v=>v?.toMillis?v.toMillis():+new Date(v||0)||0;
+const day=v=>ms(v)?new Date(ms(v)).toISOString().slice(0,10):'';
+const mb=n=>+((n||0)/1048576).toFixed(2);
+const mail=r=>String(r.email||'').toLowerCase();
+const userRows=async keep=>{const [u,f,b]=await Promise.all(['users','files','blockedUsers'].map(load));const use={};f.forEach(x=>{const s=use[x.uid]||={n:0,b:0};s.n++;s.b+=+x.size||0});const bl=new Set(b.map(x=>x._id));
+return u.filter(keep||(()=>true)).map(x=>({_key:mail(x),Email:mail(x),Name:x.name||'',Files:use[x._id]?.n||0,MB:mb(use[x._id]?.b),'Last login':day(x.lastLogin),Logins:x.loginCount||0,Blocked:bl.has(mail(x))?'yes':''})).sort((a,b)=>b.MB-a.MB)};
+const fileRows=async(pick)=>{const [f,u]=await Promise.all(['files','users'].map(load));const who=Object.fromEntries(u.map(x=>[x._id,mail(x)]));return (await pick(f)).map(x=>({_key:x._id,Name:x.name||'',Owner:who[x.uid]||x.uid,MB:mb(x.size),Added:day(x.createdAt)}))};
+const inactive=d=>()=>userRows(x=>Date.now()-ms(x.lastLogin)>d*864e5);
+const block=async k=>{if(!k||k===SUPER||k===auth.currentUser.email.toLowerCase())throw 0;await setDoc(doc(db,'blockedUsers',k),{email:k,reason:'Blocked from Console',blockedBy:auth.currentUser.email.toLowerCase(),blockedAt:serverTimestamp()})};
+const unblock=k=>deleteDoc(doc(db,'blockedUsers',k));
+const U={'Block':block,'Unblock':unblock};
+const links=async keep=>(await Promise.all(['fileLinks','folderLinks'].map(async c=>(await load(c)).filter(keep).map(x=>({_key:c+'/'+x._id,Type:c,Role:x.role,'Created by':x.createdBy||'',Expires:x.expiresAt?day(x.expiresAt):'never'}))))).flat();
+const revoke={'Revoke links':k=>deleteDoc(doc(db,...k.split('/')))};
+const R={
+'Users by storage':[()=>userRows(),U],
+'Inactive 30 days':[inactive(30),U],
+'Inactive 90 days':[inactive(90),U],
+'Signed in only once':[()=>userRows(x=>(x.loginCount||0)<=1),U],
+'New users this week':[()=>userRows(x=>Date.now()-ms(x.createdAt)<6048e5),U],
+'Failed sign-ins':[async()=>{const m={};(await load('loginFails')).forEach(x=>{const k=mail(x);(m[k]||={_key:k,Email:k,Attempts:0}).Attempts++});return Object.values(m).sort((a,b)=>b.Attempts-a.Attempts)},{'Block':block}],
+'Session records':[async()=>(await load('userSessions')).map(x=>({_key:x._id,Email:mail(x),Browser:x.browser||'',OS:x.os||'',Country:x.countryName||'','Last seen':day(x.lastSeen),Revoked:x.revoked?'yes':''}))],
+'Largest files':[()=>fileRows(f=>[...f].sort((a,b)=>(b.size||0)-(a.size||0)).slice(0,100))],
+'Files in trash':[()=>fileRows(f=>f.filter(x=>x.trashed))],
+'Possible duplicates':[()=>fileRows(f=>{const k=x=>x.uid+'|'+x.name+'|'+x.size,n={};f.forEach(x=>n[k(x)]=(n[k(x)]||0)+1);return f.filter(x=>n[k(x)]>1).sort((a,b)=>k(a).localeCompare(k(b)))})],
+'Orphaned files':[()=>fileRows(async f=>{const ids=new Set((await load('folders')).map(x=>x._id));return f.filter(x=>x.folderId&&!ids.has(x.folderId))})],
+'Expired share links':[()=>links(x=>x.expiresAt&&x.expiresAt<Date.now()),revoke],
+'Edit-access links':[()=>links(x=>x.role==='writer'),revoke],
+'Links that never expire':[()=>links(x=>!x.expiresAt),revoke],
+'Organizations':[async()=>{const [o,f]=await Promise.all(['organizations','files'].map(load));return o.map(x=>({_key:x._id,Name:x.name||'',Owner:x.ownerEmail||'',Members:(x.members||[]).length,Files:f.filter(y=>y.orgId===x._id).length,MB:mb(f.reduce((s,y)=>s+(y.orgId===x._id?+y.size||0:0),0))}))}]
+};
+const fab=document.createElement('button');fab.textContent='Console';fab.style.cssText='position:fixed;left:12px;bottom:12px;z-index:60;padding:10px 16px';
+const d=document.createElement('dialog');d.style.cssText='width:96vw;max-width:1000px;height:86vh;padding:12px;border:0;border-radius:10px';
+d.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:8px"><select aria-label="Report">${Object.keys(R).map(k=>`<option>${k}</option>`).join('')}</select><input type="search" placeholder="Filter rows" aria-label="Filter rows"><button data-a="refresh">Refresh</button><button data-a="csv">Export CSV</button><button data-a="backup">Backup JSON</button><button data-a="close">Close</button><span data-acts></span></div><p></p><div style="overflow:auto;max-height:68vh"></div>`;
+document.body.append(fab,d);
+const sel_=d.querySelector('select'),inp=d.querySelector('input'),status=d.querySelector('p'),box=d.lastElementChild,acts=d.querySelector('[data-acts]');
+let rows=[],view=[],key='',asc=true,run=0;const picked=new Set();
+const cols=()=>rows[0]?Object.keys(rows[0]).filter(k=>k!=='_key'):[];
+function draw(){const q=inp.value.toLowerCase(),C=cols();view=rows.filter(r=>C.some(c=>String(r[c]).toLowerCase().includes(q)));
+if(key)view.sort((a,b)=>(typeof a[key]==='number'?a[key]-b[key]:String(a[key]).localeCompare(String(b[key])))*(asc?1:-1));
+const act=R[sel_.value][1];
+status.textContent=`${view.length} rows, ${picked.size} selected`;
+box.innerHTML=`<table style="width:100%;border-collapse:collapse;text-align:left"><tr>${act?'<th><input type="checkbox" data-all aria-label="Select all shown"></th>':''}${C.map(c=>`<th data-c="${c}" style="cursor:pointer;padding:6px">${c}</th>`).join('')}</tr>${view.slice(0,500).map(r=>`<tr>${act?`<td><input type="checkbox" data-k="${esc(r._key)}" ${picked.has(r._key)?'checked':''}></td>`:''}${C.map(c=>`<td style="padding:6px;border-top:1px solid #8884">${esc(r[c])}</td>`).join('')}</tr>`).join('')}</table>`+(view.length>500?'<p>First 500 shown. Export CSV for all.</p>':'')}
+async function show(){const n=++run;picked.clear();rows=[];key='';box.innerHTML='';status.textContent='Loading…';
+acts.innerHTML=Object.keys(R[sel_.value][1]||{}).map(a=>`<button data-act="${a}">${a}</button>`).join(' ');
+try{const r=await R[sel_.value][0]();if(n!==run)return;rows=r;draw()}catch(e){if(n===run)status.textContent='Could not load: '+(e.code||e.message)}}
+const save=(n,t,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type}));a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+fab.onclick=()=>{if(!auth.currentUser)return toast('Sign in first','error');d.style.background=getComputedStyle(document.body).backgroundColor;d.style.color=getComputedStyle(document.body).color;d.showModal();show()};
+sel_.onchange=show;inp.oninput=draw;
+box.onclick=e=>{const t=e.target;if(t.dataset.c){asc=key===t.dataset.c?!asc:true;key=t.dataset.c;draw()}else if(t.dataset.k){t.checked?picked.add(t.dataset.k):picked.delete(t.dataset.k);status.textContent=`${view.length} rows, ${picked.size} selected`}else if('all' in t.dataset){view.slice(0,500).forEach(r=>t.checked?picked.add(r._key):picked.delete(r._key));draw()}};
+d.firstElementChild.onclick=async e=>{const {a,act}=e.target.dataset;
+if(a==='close')d.close();
+if(a==='refresh'){Object.keys(cache).forEach(k=>delete cache[k]);show()}
+if(a==='csv'){const C=cols(),q=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';save('report.csv','\ufeff'+[C,...view.map(r=>C.map(c=>r[c]))].map(r=>r.map(q).join(',')).join('\n'),'text/csv')}
+if(a==='backup'){status.textContent='Preparing backup…';const out={},miss=[];for(const c of ['users','organizations','folders','files','notes','admins','blockedUsers','activity']){try{out[c]=await load(c)}catch(x){miss.push(c)}}save('mart-backup.json',JSON.stringify(out),'application/json');status.textContent=miss.length?'Saved without: '+miss.join(', '):'Backup saved'}
+if(act){const keys=[...picked],fn=R[sel_.value][1][act];if(!keys.length)return toast('Select rows first','error');if(!confirm(act+': '+keys.length+' item(s)?'))return;let bad=0;for(const k of keys){try{await fn(k)}catch(x){bad++}}
+toast(bad?bad+' failed':'Done',bad?'error':'success');Object.keys(cache).forEach(k=>delete cache[k]);show()}};
+}
 </script>
 </body>
 </html>
