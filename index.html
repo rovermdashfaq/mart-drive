@@ -848,11 +848,26 @@ window.addPermission=async()=>{
 };
 
 const foundersOf=o=>new Set([...(o.founders||[]),o.ownerEmail].filter(Boolean).map(x=>String(x).toLowerCase()));
-async function setSuper(id,email){
+const creatorOfOrg=o=>String(o.ownerEmail||'').toLowerCase();
+async function setRole(id,email,role){
   const o=organizations.find(x=>x.id===id);if(!o||!foundersOf(o).has(me()))return toast('Only a Super Admin can do this','error');
-  if(!confirm(email+' will become a Super Admin and cannot be removed or demoted by anyone else. Continue?'))return;
-  const f=[...foundersOf(o),email],ow=[...new Set([...ownersOf(o),email])];
-  try{await updateDoc(doc(db,'organizations',id),{founders:f,owners:ow});o.founders=f;o.owners=ow;toast('Super Admin added','success');openMembersModal(id)}catch(e){toast('Failed: '+e.message,'error')}
+  if(email===me()||email===creatorOfOrg(o))return toast('This role is locked','error');
+  const name={member:'Member',owner:'Admin',super:'Super Admin'}[role];
+  if(!confirm('Change '+email+' to '+name+'?'))return openMembersModal(id);
+  const c=creatorOfOrg(o),data={owners:role==='member'?arrayRemove(email):arrayUnion(...[email,c].filter(Boolean)),founders:role==='super'?arrayUnion(email):arrayRemove(email)};
+  try{
+    await updateDoc(doc(db,'organizations',id),data);
+    const ow=new Set(ownersOf(o)),fd=new Set(o.founders||[]);
+    role==='member'?ow.delete(email):ow.add(email);role==='super'?fd.add(email):fd.delete(email);
+    o.owners=[...ow];o.founders=[...fd];toast('Role changed to '+name,'success');
+  }catch(e){toast('Failed: '+e.message,'error')}
+  openMembersModal(id);
+}
+function exportMembers(id){
+  const o=organizations.find(x=>x.id===id);if(!o||!isOwner(o))return;
+  const q=v=>'"'+String(v).replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"',ow=ownersOf(o),fd=foundersOf(o);
+  const csv=[['Email','Role'],...o.members.map(m=>[m,fd.has(m)?'Super Admin':ow.includes(m)?'Admin':'Member'])].map(r=>r.map(q).join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='members.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 function ownersOf(o){
   const s=new Set((o.owners||[]).map(x=>String(x).toLowerCase()));
@@ -1553,19 +1568,19 @@ window.openMembersModal=async id=>{
   const owners=ownersOf(o);
   const rows=o.members.map(m=>{
     const ow=owners.includes(m),self=m===me(),sole=ow&&owners.length<=1;
-    const fdr=foundersOf(o).has(m),sup=(foundersOf(o).has(me())&&ow&&!fdr)?`<button class="icon-btn" title="Make Super Admin" data-act="super" data-e="${esc(m)}"><span class="material-symbols-outlined" style="font-size:18px">workspace_premium</span></button>`:'',q=mq.find(z=>z.email===m),ph=self?currentUser.photoURL:(q&&q.photoURL),av=ph?`<img src="${esc(ph)}" referrerpolicy="no-referrer" style="width:30px;height:30px;border-radius:50%;object-fit:cover" onerror="this.outerHTML='<span class=&quot;material-symbols-outlined&quot;>account_circle</span>'">`:'<span class="material-symbols-outlined" style="color:var(--muted)">account_circle</span>',btns=own&&!self&&!fdr?`${ow?(!sole?`<button class="icon-btn" title="Remove owner role" data-act="demote" data-e="${esc(m)}"><span class="material-symbols-outlined" style="font-size:18px">remove_moderator</span></button>`:''):`<button class="icon-btn" title="Make owner" data-act="promote" data-e="${esc(m)}"><span class="material-symbols-outlined" style="font-size:18px">admin_panel_settings</span></button>`}${!sole?`<button class="icon-btn" title="Remove from organization" data-act="remove" data-e="${esc(m)}"><span class="material-symbols-outlined" style="font-size:18px">person_remove</span></button>`:''}`:'';
-    return`<div class="access-row">${av}<span style="flex:1;overflow:hidden;text-overflow:ellipsis">${q&&q.name&&!self?esc(q.name)+' · ':''}${esc(m)}${self?' (you)':''}</span>${ow?(fdr?'<span class="chip own">Super Admin</span>':'<span class="chip own">Admin</span>'):'<span class="chip">Member</span>'}${sup}${btns}</div>`;
+    const fdr=foundersOf(o).has(m),manage=foundersOf(o).has(me())&&!self&&m!==creatorOfOrg(o),sup=manage?`<select class="sel" data-act="role" data-e="${esc(m)}">${[['member','Member'],['owner','Admin'],['super','Super Admin']].map(([v,t])=>`<option value="${v}"${v===(fdr?'super':ow?'owner':'member')?' selected':''}>${t}</option>`).join('')}</select><button class="icon-btn" title="Remove from organization" data-act="remove" data-e="${esc(m)}"><span class="material-symbols-outlined" style="font-size:18px">person_remove</span></button>`:'',q=mq.find(z=>z.email===m),ph=self?currentUser.photoURL:(q&&q.photoURL),av=ph?`<img src="${esc(ph)}" referrerpolicy="no-referrer" style="width:30px;height:30px;border-radius:50%;object-fit:cover" onerror="this.outerHTML='<span class=&quot;material-symbols-outlined&quot;>account_circle</span>'">`:'<span class="material-symbols-outlined" style="color:var(--muted)">account_circle</span>',btns=own&&!self&&!fdr&&!manage?`${ow?(!sole?`<button class="icon-btn" title="Remove owner role" data-act="demote" data-e="${esc(m)}"><span class="material-symbols-outlined" style="font-size:18px">remove_moderator</span></button>`:''):`<button class="icon-btn" title="Make owner" data-act="promote" data-e="${esc(m)}"><span class="material-symbols-outlined" style="font-size:18px">admin_panel_settings</span></button>`}${!sole?`<button class="icon-btn" title="Remove from organization" data-act="remove" data-e="${esc(m)}"><span class="material-symbols-outlined" style="font-size:18px">person_remove</span></button>`:''}`:'';
+    return`<div class="access-row" data-m="${esc(((q&&q.name)||'')+' '+m).toLowerCase()}" style="flex-wrap:wrap">${av}<span style="flex:1;overflow:hidden;text-overflow:ellipsis">${q&&q.name&&!self?esc(q.name)+' · ':''}${esc(m)}${self?' (you)':''}</span>${manage?'':fdr?'<span class="chip own">Super Admin</span>':ow?'<span class="chip own">Admin</span>':'<span class="chip">Member</span>'}${sup}${btns}</div>`;
   }).join('');
   const inv=o.inviteCode?`<div class="field" style="margin-top:16px"><label>Invite link</label><div style="display:flex;gap:8px"><input id="inv-link" readonly value="${esc(inviteLink(o.inviteCode))}" style="flex:1;padding:11px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)"><button class="btn" data-act="copyinv" title="Copy link"><span class="material-symbols-outlined">content_copy</span></button>${own?`<button class="btn" data-act="resetinv" title="Create a new link (old link stops working)"><span class="material-symbols-outlined">autorenew</span></button>`:''}</div><small style="color:var(--muted);font-size:12px">${o.autoApprove===true?'Anyone with this link can log in / sign up and join instantly (auto approve is ON).':'Anyone with this link can log in / sign up and request to join. An owner must approve every request (auto approve is OFF).'}</small></div>`:`<p style="font-size:13px;color:var(--muted);margin-top:16px">No invite link yet. Ask an owner to open this window to create one.</p>`;
   openModal(`${o.name} · Members (${o.members.length})`,
-   `<p style="font-size:13px;color:var(--muted);margin-bottom:12px">All members can view, comment and edit files, notes and links in this organization. Admins can also manage people and approve join requests.</p>${rows}${inv}
+   `<p style="font-size:13px;color:var(--muted);margin-bottom:12px">All members can view, comment and edit files, notes and links in this organization. Admins can also manage people and approve join requests. Super Admins can give or remove Admin and Super Admin access.</p><div style="display:flex;gap:8px;margin-bottom:8px"><input id="member-search" class="sel" placeholder="Search members" style="flex:1;min-width:0">${own?'<button class="btn" data-act="csv">Export CSV</button>':''}</div>${rows}${inv}
    ${own?`<div class="aa-box"><label class="aa-row"><input type="checkbox" data-act="autoapp" ${o.autoApprove===true?'checked':''}><span><b>Auto approve join requests</b><small>ON: people joining with the invite link are added instantly. OFF: they stay pending until an admin approves them.</small></span></label></div>`:`<div class="aa-box aa-state">Auto approve join requests: <b class="${o.autoApprove===true?'on':'off'}">${o.autoApprove===true?'ON':'OFF'}</b><small style="display:block;color:var(--muted);font-size:12px;margin-top:4px">Only admins can change this.</small></div>`}
-   ${own?`<div class="field" style="margin-top:16px"><label>Add people (Google emails, separated by comma)</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="member-email" placeholder="name@gmail.com" style="flex:1;min-width:160px;padding:11px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)"><select id="member-role" class="sel"><option value="member">Member</option><option value="owner">Admin</option></select><button class="btn btn-primary" data-act="add">Add</button></div></div>`:''}`,
+   ${own?`<div class="field" style="margin-top:16px"><label>Add people (Google emails, separated by comma)</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="member-email" placeholder="name@gmail.com" style="flex:1;min-width:160px;padding:11px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)"><select id="member-role" class="sel"><option value="member">Member</option><option value="owner">Admin</option>${foundersOf(o).has(me())?'<option value="super">Super Admin</option>':''}</select><button class="btn btn-primary" data-act="add">Add</button></div></div>`:''}`,
    `${!own||owners.length>1?`<button class="btn" style="color:var(--error);border-color:var(--error)" data-act="leave">Leave</button>`:''}<button class="btn" onclick="closeModal()">Close</button>`);
   const handler=ev=>{
     const b=ev.target.closest('[data-act]');if(!b)return;
     const a=b.dataset.act,e=b.dataset.e;
-    if(a==='super')setSuper(id,e);
+    if(a==='csv')exportMembers(id);
     else if(a==='promote')setOwner(id,e,true);
     else if(a==='demote')setOwner(id,e,false);
     else if(a==='remove')removeMember(id,e);
@@ -1575,7 +1590,9 @@ window.openMembersModal=async id=>{
     else if(a==='resetinv')resetInvite(id);
     else if(a==='autoapp')setAutoApprove(id,b.checked,b);
   };
-  $('modal-body').onclick=handler;$('modal-foot').onclick=handler;
+  $('modal-body').onclick=handler;
+  $('modal-body').onchange=ev=>{const t=ev.target;if(t.dataset.act==='role')setRole(id,t.dataset.e,t.value)};
+  $('modal-body').oninput=ev=>{if(ev.target.id!=='member-search')return;const v=ev.target.value.trim().toLowerCase();$('modal-body').querySelectorAll('[data-m]').forEach(r=>r.style.display=r.dataset.m.includes(v)?'':'none')};$('modal-foot').onclick=handler;
 };
 window.setAutoApprove=async(id,on,el)=>{
   const o=organizations.find(x=>x.id===id);
@@ -1597,16 +1614,19 @@ async function addMembers(id){
   const o=organizations.find(x=>x.id===id);if(!o||!isOwner(o))return;
   const p=parseEmails($('member-email').value),role=$('member-role').value;
   if(!p.list.length||p.bad.length)return toast(p.bad.length?('Invalid email: '+p.bad[0]):'Enter an email','error');
-  const fresh=p.list.filter(e=>!o.members.includes(e)||(role==='owner'&&!ownersOf(o).includes(e)));
+  const fresh=p.list.filter(e=>!o.members.includes(e)||(role==='owner'&&!ownersOf(o).includes(e))||(role==='super'&&!foundersOf(o).has(e)));
+  if(role==='super'){if(!foundersOf(o).has(me()))return toast('Only a Super Admin can do this','error');if(!confirm('Give Super Admin access to '+fresh.join(', ')+'?'))return}
   if(!fresh.length)return toast('Already added','error');
   try{
     try{await ensureToken()}catch{}
     const members=[...new Set([...o.members,...fresh])];
     const data={members};
-    if(role==='owner')data.owners=[...new Set([...ownersOf(o),...fresh])];
+    if(role!=='member')data.owners=[...new Set([...ownersOf(o),...fresh])];
+    if(role==='super')data.founders=arrayUnion(...fresh);
     await updateDoc(doc(db,'organizations',id),data);
     o.members=members;if(data.owners)o.owners=data.owners;
-    toast(role==='owner'?'Owner added':'Member added','success');openMembersModal(id);
+    if(role==='super')o.founders=[...new Set([...(o.founders||[]),...fresh])];
+    toast(role==='super'?'Super Admin added':role==='owner'?'Admin added':'Member added','success');openMembersModal(id);
   }catch(e){toast('Failed: '+e.message,'error')}
 }
 async function setOwner(id,email,make){
@@ -1620,13 +1640,14 @@ async function setOwner(id,email,make){
 window.removeMember=async(id,email)=>{
   const o=organizations.find(x=>x.id===id);if(!o||!isOwner(o))return;
   const owners=ownersOf(o);
-  if(foundersOf(o).has(email)&&email!==me())return toast('The founder owner cannot be removed','error');
+  if(email!==me()&&(email===creatorOfOrg(o)||(foundersOf(o).has(email)&&!foundersOf(o).has(me()))))return toast('Only a Super Admin can remove a Super Admin; the creator cannot be removed','error');
   if(owners.includes(email)&&owners.length<=1)return toast('Cannot remove the only owner','error');
   if(!confirm('Remove '+email+'?'))return;
   try{
     try{await ensureToken()}catch{}
     const nextOwners=owners.filter(x=>x!==email);
-    await updateDoc(doc(db,'organizations',id),{members:arrayRemove(email),owners:nextOwners});
+    await updateDoc(doc(db,'organizations',id),{members:arrayRemove(email),owners:nextOwners,...((o.founders||[]).includes(email)?{founders:arrayRemove(email)}:{})});
+    o.founders=(o.founders||[]).filter(x=>x!==email);
     o.members=o.members.filter(m=>m!==email);o.owners=nextOwners;
     toast('Member removed','success');openMembersModal(id);
     try{
@@ -1645,6 +1666,7 @@ window.leaveOrg=async id=>{
   try{
     const data={members:arrayRemove(me())};
     if(owners.includes(me()))data.owners=owners.filter(x=>x!==me());
+    if((o.founders||[]).includes(me())&&me()!==creatorOfOrg(o))data.founders=arrayRemove(me());
     await updateDoc(doc(db,'organizations',id),data);closeModal();if(currentOrgId===id)switchOrg(null);
   }catch(e){toast('Failed: '+e.message,'error')}
 };
