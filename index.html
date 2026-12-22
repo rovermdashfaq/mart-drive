@@ -470,6 +470,7 @@ html.has-session.app-locked body{overflow:hidden}
 <!--SEC:nav--><li><div class="nav-item" data-vx="vault" onclick="openVault()"><span class="material-symbols-outlined">lock</span> Vault</div></li>
 <li><div class="nav-item" onclick="openSecurity()"><span class="material-symbols-outlined">shield_lock</span> Security</div></li><!--/SEC:nav-->
 <li><a class="nav-item" href="./mart.secure-vault.html" data-mart-patch="sensitive-data" style="text-decoration:none;color:inherit"><span class="material-symbols-outlined">enhanced_encryption</span> Sensitive Data</a></li>
+<li><div class="nav-item" onclick="openToolbox()"><span class="material-symbols-outlined">construction</span> Tools</div></li>
 <li><div class="nav-item" onclick="openThemeModal()"><span class="material-symbols-outlined">palette</span> Theme</div></li>
 <li><div class="nav-item" onclick="openInbox()"><span class="material-symbols-outlined">notifications</span> Notifications <span class="badge" id="inbox-badge" style="display:none"></span></div></li>
 <li><div class="nav-item" onclick="enablePush()"><span class="material-symbols-outlined">notifications_active</span> Enable push alerts</div></li>
@@ -4486,6 +4487,49 @@ ${me_?'':`<button class="btn" data-sx="sess-out" data-id="${esc(s.id)}">Sign out
 }
 }
 /*/SEC:core*/
+
+/*SEC:toolbox*/
+const tbItems=()=>ws().filter(x=>!x.trashed);
+const tbFiles=()=>tbItems().filter(x=>x.kind==='file');
+const tbSum=l=>l.reduce((n,x)=>n+(+x.size||0),0);
+const tbGet=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const tbSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const tbType=x=>{const m=x.mimeType||'';return m.startsWith('image/')?'Image':m.startsWith('video/')?'Video':m.startsWith('audio/')?'Audio':m.includes('pdf')?'PDF':/sheet|excel|csv/.test(m)?'Sheet':/word|document|text/.test(m)?'Document':'Other'};
+const tbInput='class="sel" style="width:100%;margin-bottom:8px"';
+function tbShow(title,html){openModal(title,html,'<button class="btn" data-tb="home">Back</button><button class="btn" onclick="closeModal()">Close</button>',true);tbBind()}
+const tbRows=l=>l.slice(0,100).map(x=>`<div class="access-row"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(x.name||'Untitled')}<br><small style="color:var(--muted)">${x.kind==='file'?tbType(x)+' · '+fmtSize(x.size):x.kind}</small></span><button class="btn" data-tb="find" data-n="${esc(x.name||'')}">Show</button></div>`).join('')||'<p style="color:var(--muted)">Nothing found</p>';
+const TB={
+  dash:['Dashboard',()=>{const l=tbItems(),f=tbFiles(),by={};f.forEach(x=>{const t=tbType(x);by[t]=(by[t]||0)+(+x.size||0)});const max=Math.max(1,...Object.values(by));
+    return `<p>${f.length} files · ${l.filter(x=>x.kind==='folder').length} folders · ${l.filter(x=>x.kind==='note').length} notes/links · <b>${fmtSize(tbSum(f))}</b></p>`+Object.entries(by).map(([k,v])=>`<div style="margin:8px 0">${k} · ${fmtSize(v)}<div style="height:8px;border-radius:4px;background:var(--blue);width:${Math.max(2,v/max*100)}%"></div></div>`).join('')}],
+  big:['Largest files',()=>tbRows(tbFiles().sort((a,b)=>(+b.size||0)-(+a.size||0)).slice(0,20))],
+  dup:['Duplicate finder',()=>{const g={};tbFiles().forEach(x=>(g[x.name+'|'+x.size]??=[]).push(x));return '<p>Same name and size:</p>'+tbRows(Object.values(g).filter(a=>a.length>1).flat())}],
+  filter:['Advanced filter',()=>`<select id="tb-type" ${tbInput}><option value="">All types</option>${['Image','Video','Audio','PDF','Sheet','Document','Other'].map(t=>`<option>${t}</option>`).join('')}</select><input id="tb-by" placeholder="Uploader email" ${tbInput}><input id="tb-min" type="number" min="0" placeholder="Minimum size (MB)" ${tbInput}><button class="btn btn-primary" data-tb="run">Search</button><div id="tb-out"></div>`],
+  csv:['Export file list (CSV)',()=>{const q=v=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';const t=[['Name','Kind','Type','Bytes','Uploaded by'],...tbItems().map(x=>[x.name,x.kind,x.kind==='file'?tbType(x):'',x.size||'',x.by||''])].map(r=>r.map(q).join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download='mart-drive-list.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return '<p>CSV downloaded.</p>'}],
+  tpl:['Note templates',()=>Object.keys(TB_TPL).map(k=>`<button class="btn" data-tb="tpl" data-n="${k}" style="margin:4px">${k}</button>`).join('')],
+  todo:['My to-do list',()=>`<input id="tb-task" placeholder="New task" ${tbInput}><button class="btn btn-primary" data-tb="add">Add</button>`+tbGet('mart_todo',[]).map((t,i)=>`<div class="access-row"><input type="checkbox" data-tb="done" data-n="${i}" ${t.d?'checked':''}><span style="flex:1;${t.d?'text-decoration:line-through':''}">${esc(t.t)}</span><button class="btn" data-tb="del" data-n="${i}">✕</button></div>`).join('')+'<small style="color:var(--muted)">Saved on this device only.</small>'],
+  timer:['Focus timer',()=>`<input id="tb-mins" type="number" min="1" max="180" value="25" ${tbInput}><button class="btn btn-primary" data-tb="start">Start</button> <button class="btn" data-tb="stop">Stop</button><h2 id="tb-clock">--:--</h2>`],
+  view:['Text size',()=>[['Small',.9],['Normal',1],['Large',1.1],['Extra large',1.2]].map(([n,z])=>`<button class="btn" data-tb="zoom" data-n="${z}" style="margin:4px">${n}</button>`).join('')]
+};
+const TB_TPL={'Meeting minutes':'Date:\nPresent:\nAgenda:\nDecisions:\nAction items:','Event plan':'Event:\nDate & venue:\nBudget:\nTeam & duties:\nChecklist:','Attendance':'Date:\n1.\n2.\n3.','Daily report':'Done today:\nProblems:\nPlan for tomorrow:'};
+let tbEnd=0,tbTick=null;
+window.openToolbox=()=>{openModal('Tools',Object.entries(TB).map(([k,v])=>`<button class="btn" data-tb="open" data-n="${k}" style="margin:4px">${v[0]}</button>`).join(''),'<button class="btn" onclick="closeModal()">Close</button>',true);tbBind()};
+function tbOpen(k){tbShow(TB[k][0],TB[k][1]())}
+function tbBind(){
+  const h=async ev=>{const b=ev.target.closest('[data-tb]');if(!b)return;const a=b.dataset.tb,n=b.dataset.n;
+    if(a==='open')tbOpen(n);
+    else if(a==='home')openToolbox();
+    else if(a==='find'){closeModal();const s=$('search-input');s.value=n;s.dispatchEvent(new Event('input',{bubbles:true}))}
+    else if(a==='run'){const t=$('tb-type').value,u=$('tb-by').value.trim().toLowerCase(),m=(+$('tb-min').value||0)*1048576;$('tb-out').innerHTML=tbRows(tbFiles().filter(x=>(!t||tbType(x)===t)&&(!u||String(x.by||'').toLowerCase().includes(u))&&(+x.size||0)>=m))}
+    else if(a==='add'||a==='done'||a==='del'){const l=tbGet('mart_todo',[]);if(a==='add'){const v=$('tb-task').value.trim();if(!v)return;l.push({t:v})}else if(a==='done')l[n].d=b.checked;else l.splice(n,1);tbSet('mart_todo',l);tbOpen('todo')}
+    else if(a==='tpl'){b.disabled=true;try{await addDoc(collection(db,'notes'),{...inh(),ntype:'note',name:n+' · '+new Date().toLocaleDateString(),content:TB_TPL[n],folderId:currentFolderId||null,orgId:currentOrgId||null,uid:currentUser.uid,by:me(),starred:false,trashed:false,createdAt:serverTimestamp()});toast('Note created','success');closeModal()}catch(e){toast('Failed: '+e.message,'error');b.disabled=false}}
+    else if(a==='start'){clearInterval(tbTick);tbEnd=Date.now()+Math.max(1,+$('tb-mins').value||25)*60000;tbTick=setInterval(()=>{const s=Math.max(0,Math.ceil((tbEnd-Date.now())/1000)),c=$('tb-clock');if(c)c.textContent=String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0');if(!s){clearInterval(tbTick);toast('Time is up!','success')}},500)}
+    else if(a==='stop')clearInterval(tbTick);
+    else if(a==='zoom'){tbSet('mart_zoom',+n);document.body.style.zoom=n}
+  };
+  $('modal-body').onclick=h;$('modal-foot').onclick=h;
+}
+document.body.style.zoom=tbGet('mart_zoom',1);
+/*/SEC:toolbox*/
 </script>
 <a id="admin-fab" href="admin.html" title="Open Admin Panel"><span class="material-symbols-outlined">admin_panel_settings</span>Admin Panel</a>
 </body>
