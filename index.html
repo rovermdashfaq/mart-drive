@@ -989,8 +989,12 @@ function reconnectDrive(){
     const u=auth.currentUser;
     if(!u)return Promise.reject(new Error('not-signed-in'));
     reauthPromise=(async()=>{
-      const p=makeProvider(u.email);
-      const linked=u.providerData.some(x=>x.providerId==='google.com');
+      const g=u.providerData.find(x=>x.providerId==='google.com');
+      const linked=!!g;
+      /* no 'prompt' parameter: an already-approved account can pass through without a chooser */
+      const p=new GoogleAuthProvider();
+      p.addScope('https://www.googleapis.com/auth/drive.file');
+      p.setCustomParameters({login_hint:(g&&g.email)||u.email});
       const r=linked?await reauthenticateWithPopup(u,p):await linkWithPopup(u,p);
       const t=GoogleAuthProvider.credentialFromResult(r).accessToken;
       saveToken(t,u.uid);hideDriveBanner();return t;
@@ -1019,6 +1023,15 @@ function showDriveBanner(){
     try{await reconnectDrive();toast('Google Drive connected','success')}catch(e){toast('Could not connect: '+(e.message||e),'error')}
   };
 }
+/* Browsers block popups without a real user gesture, so reconnect on the user's next click */
+let autoReconnectFailedAt=0;
+document.addEventListener('click',e=>{
+  if(!e.isTrusted||!currentUser||reauthPromise||!document.getElementById('drive-banner'))return;
+  if(e.target.closest('#drive-banner,#sx-lock,input,label,a[href]'))return;
+  if(tokenFresh(currentUser.uid)||Date.now()-autoReconnectFailedAt<5*60*1000)return;
+  reconnectDrive().then(()=>{toast('Google Drive connected','success');loadQuota();backfillThumbs()})
+    .catch(()=>{autoReconnectFailedAt=Date.now()});
+});
 function hideDriveBanner(){const d=document.getElementById('drive-banner');if(d)d.remove()}
 setInterval(()=>{if(currentUser)keepDriveAlive()},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&currentUser)keepDriveAlive()});
