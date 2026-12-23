@@ -188,6 +188,33 @@ textarea.inp{resize:vertical;min-height:200px;line-height:1.6}
   .mrow{grid-template-columns:1fr}.mrow label{padding-top:0}
   .page{padding:14px}
 }
+
+/* command-centre theme */
+:root{--navy:#0E2A4D;--blue:#1D5FA8;--bg:#EDF1F7;--soft:#E3ECF8;--border:#D7DFEA;--gold:#E9B44C;--radius-lg:16px}
+body.dark{--navy:#A9C9FF;--bg:#080D18;--surface:#101828;--soft:#1B2740;--border:#25334D;--gold:#E9B44C}
+#gate{background:radial-gradient(circle at 50% 0,#1C467C,#07111F 65%)}
+.gate-card{border-top:4px solid var(--gold);box-shadow:0 30px 80px #0008}
+aside{--surface:#0A1729;--text:#E8EEF8;--muted:#8FA3C0;--border:#1E3150;--soft:#17304F;--bg:#112540;--blue:#FFD583;--navy:#E9B44C;color:var(--text);width:250px}
+main{margin-left:250px}
+.nv{border-radius:10px;position:relative}
+.nv.on{box-shadow:inset 3px 0 var(--gold)}
+.nv[data-tab=users],.nv[data-tab=mail],.nv[data-tab=activity]{margin-top:17px}
+.nv[data-tab=users]::after,.nv[data-tab=mail]::after,.nv[data-tab=activity]::after{content:'';position:absolute;top:-10px;left:8px;right:8px;border-top:1px solid var(--border)}
+.top{height:66px;box-shadow:0 6px 20px #0A17290D}
+.top h2{font-size:21px;letter-spacing:-.3px}
+.page{max-width:1320px;padding:26px}
+.stats{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+.stat{padding:18px;border-top:3px solid var(--blue)}
+.stat:first-child{background:linear-gradient(135deg,#0A1729,#1D5FA8);color:#fff;border-color:var(--gold)}
+.stat:first-child .l,.stat:first-child .s{color:#D5E2F5}
+.stat .v{font-size:34px;letter-spacing:-1px}
+.card{padding:20px;box-shadow:0 8px 28px #0A17290F}
+.card h3{font-size:15px;padding-bottom:12px;border-bottom:1px solid var(--border)}
+th{text-transform:none;letter-spacing:0;font-size:12px;background:var(--soft)}
+tbody tr:hover{background:var(--soft)}
+.modal{border-top:4px solid var(--gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media(max-width:860px){main{margin-left:0}.page{padding:14px}}
 </style>
 </head>
 <body>
@@ -387,6 +414,7 @@ textarea.inp{resize:vertical;min-height:200px;line-height:1.6}
 
       <!-- ACTIVITY -->
       <section class="tab" id="tab-activity">
+        <div class="card"><h3><span class="ms">gavel</span>Admin audit trail (last 100)</h3><div id="al-log"></div></div>
         <div class="card"><h3><span class="ms">history</span>Recent Activity (last 100)</h3><div id="act"></div></div>
         <div class="card"><h3><span class="ms">visibility</span>Support Views (audit of “View as user”)</h3><div id="sv-log"></div></div>
       </section>
@@ -426,13 +454,37 @@ textarea.inp{resize:vertical;min-height:200px;line-height:1.6}
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { getFirestore, collection, doc, getDoc, getDocs, setDoc, deleteDoc, updateDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, arrayRemove, getCountFromServer, getAggregateFromServer, sum, writeBatch, Timestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { getFirestore, collection, doc, getDoc, getDocs, setDoc as _setDoc, deleteDoc as _deleteDoc, updateDoc as _updateDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, addDoc, arrayRemove, getCountFromServer, getAggregateFromServer, sum, writeBatch as _writeBatch, Timestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const firebaseConfig={apiKey:"AIzaSyDUcT6hVqLHy3pYzwg1oktI7amTpF9Qj4c",authDomain:"mart-drive.firebaseapp.com",projectId:"mart-drive",storageBucket:"mart-drive.firebasestorage.app",messagingSenderId:"829348083361",appId:"1:829348083361:web:d6e91ccec70c2b9d53e2e0",measurementId:"G-J2ERB07TW0"};
 const SUPER='rovermdashfaq@gmail.com';
 const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
 
 const $=id=>document.getElementById(id);
+/* audit trail: every admin write is recorded */
+function audit(action,path){
+  if(!me||path.startsWith('adminLogs/'))return;
+  addDoc(collection(db,'adminLogs'),{adminEmail:me.email.toLowerCase(),action,path,at:serverTimestamp()}).catch(e=>console.warn('audit',e.code));
+}
+const tracked=(fn,a)=>async(r,...x)=>{const v=await fn(r,...x);audit(a,r.path);return v};
+const setDoc=tracked(_setDoc,'save'),updateDoc=tracked(_updateDoc,'update'),deleteDoc=tracked(_deleteDoc,'delete');
+function writeBatch(d){
+  const b=_writeBatch(d),log=[],w={};
+  for(const a of ['set','update','delete'])w[a]=(r,...x)=>{b[a](r,...x);log.push([a,r.path]);return w};
+  w.commit=async()=>{await b.commit();log.forEach(l=>audit(...l))};
+  return w;
+}
+/* auto sign-out after 15 idle minutes */
+let lastSeen=Date.now();
+const idle=()=>{if(me&&Date.now()-lastSeen>9e5){signOut(auth);$('gate-msg').textContent='Signed out after 15 minutes of inactivity.'}};
+['pointerdown','keydown','scroll','touchstart'].forEach(t=>addEventListener(t,()=>{idle();lastSeen=Date.now()},{capture:true,passive:true}));
+setInterval(idle,30000);
+async function loadAudit(){
+  try{const s=await getDocs(query(collection(db,'adminLogs'),orderBy('at','desc'),limit(100)));
+    $('al-log').innerHTML=s.docs.map(d=>{const a=d.data();return `<div class="log"><span class="t">${a.at?a.at.toDate().toLocaleString():''}</span><span style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${esc(a.adminEmail)}</b> ${esc(a.action)} ${esc(a.path)}</span></div>`}).join('')||'<div class="empty">No admin actions yet</div>';
+  }catch(e){$('al-log').innerHTML=`<div class="empty">Failed to load: ${esc(e.code||e.message)}. Publish the new rules.</div>`}
+}
+document.querySelector('[data-tab=activity]').addEventListener('click',loadAudit);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const low=s=>String(s||'').trim().toLowerCase();
 const isEmail=s=>/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(s);
@@ -472,7 +524,7 @@ onAuthStateChanged(auth,async user=>{
     $('g-out').onclick=async()=>{await signOut(auth)};
     $('gate').style.display='flex';$('app').classList.remove('on');return;
   }
-  me=user;isSuper=r.sup;
+  me=user;isSuper=r.sup;lastSeen=Date.now();
   $('gate').style.display='none';$('app').classList.add('on');
   $('me-img').src=user.photoURL||'';$('me-img').style.display=user.photoURL?'block':'none';
   $('me-name').textContent=user.displayName||user.email;
