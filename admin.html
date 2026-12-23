@@ -1319,7 +1319,7 @@ const R={
 'Links that never expire':[()=>links(x=>!x.expiresAt),revoke],
 'Organizations':[async()=>{const [o,f]=await Promise.all(['organizations','files'].map(load));return o.map(x=>({_key:x._id,Name:x.name||'',Owner:x.ownerEmail||'',Members:(x.members||[]).length,Files:f.filter(y=>y.orgId===x._id).length,MB:mb(f.reduce((s,y)=>s+(y.orgId===x._id?+y.size||0:0),0))}))}]
 };
-const fab=document.createElement('button');fab.textContent='Console';fab.style.cssText='position:fixed;left:12px;bottom:12px;z-index:60;padding:10px 16px';
+const fab=document.createElement('button');fab.textContent='Console';fab.style.cssText='position:fixed;right:16px;bottom:76px;z-index:2500;padding:10px 16px;background:#1d4ed8;color:#fff;border:0;border-radius:20px';
 const d=document.createElement('dialog');d.style.cssText='width:96vw;max-width:1000px;height:86vh;padding:12px;border:0;border-radius:10px';
 d.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:8px"><select aria-label="Report">${Object.keys(R).map(k=>`<option>${k}</option>`).join('')}</select><input type="search" placeholder="Filter rows" aria-label="Filter rows"><button data-a="refresh">Refresh</button><button data-a="csv">Export CSV</button><button data-a="backup">Backup JSON</button><button data-a="close">Close</button><span data-acts></span></div><p></p><div style="overflow:auto;max-height:68vh"></div>`;
 document.body.append(fab,d);
