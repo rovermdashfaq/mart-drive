@@ -214,6 +214,7 @@ th{text-transform:none;letter-spacing:0;font-size:12px;background:var(--soft)}
 tbody tr:hover{background:var(--soft)}
 .modal{border-top:4px solid var(--gold)}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+body.is-mod .adm-only{display:none!important}
 @media(max-width:860px){main{margin-left:0}.page{padding:14px}}
 </style>
 </head>
@@ -243,6 +244,7 @@ tbody tr:hover{background:var(--soft)}
       <button class="nv" data-tab="blocked"><span class="ms">block</span>Blocked<span class="cnt" id="c-blocked">0</span></button>
       <button class="nv" data-tab="orgs"><span class="ms">apartment</span>Organizations<span class="cnt" id="c-orgs">0</span></button>
       <button class="nv" data-tab="activity"><span class="ms">history</span>Activity Log</button>
+      <button class="nv" data-tab="downloads"><span class="ms">cloud_download</span>Downloads</button>
       <button class="nv" data-tab="analytics"><span class="ms">monitoring</span>Analytics</button><button class="nv" data-tab="appeals"><span class="ms">support_agent</span>Appeals<span class="cnt" id="c-appeals">0</span></button><button class="nv" data-tab="tools"><span class="ms">build</span>Tools</button>
     </nav>
     <div class="me">
@@ -290,11 +292,11 @@ tbody tr:hover{background:var(--soft)}
         </div>
         <div class="selbar" id="selbar">
           <span id="sel-n">0 selected</span>
-          <button class="btn sm pri" id="sel-mail"><span class="ms" style="font-size:16px">mail</span>Email</button>
+          <button class="btn sm pri adm-only" id="sel-mail"><span class="ms" style="font-size:16px">mail</span>Email</button>
           <button class="btn sm" id="sel-warn"><span class="ms" style="font-size:16px">report</span>Warn</button>
-          <button class="btn sm" id="sel-block"><span class="ms" style="font-size:16px">block</span>Block</button>
-          <button class="btn sm" id="sel-unblock"><span class="ms" style="font-size:16px">lock_open</span>Unblock</button>
-          <button class="btn sm dng" id="sel-del"><span class="ms" style="font-size:16px">delete</span>Delete</button>
+          <button class="btn sm adm-only" id="sel-block"><span class="ms" style="font-size:16px">block</span>Block</button>
+          <button class="btn sm adm-only" id="sel-unblock"><span class="ms" style="font-size:16px">lock_open</span>Unblock</button>
+          <button class="btn sm dng adm-only" id="sel-del"><span class="ms" style="font-size:16px">delete</span>Delete</button>
           <button class="btn sm" id="sel-clear">Cancel</button>
         </div>
         <div class="tw">
@@ -382,11 +384,12 @@ tbody tr:hover{background:var(--soft)}
       <!-- ADMINS -->
       <section class="tab" id="tab-admins">
         <div class="card">
-          <h3><span class="ms">person_add</span>Add New Admin</h3>
+          <h3><span class="ms">person_add</span>Add Team Member</h3>
           <div class="bar">
             <input class="inp" id="a-email" type="email" placeholder="Gmail address" style="flex:1;min-width:220px" list="a-list">
             <datalist id="a-list"></datalist>
-            <button class="btn pri" id="a-add"><span class="ms">add</span>Make Admin</button>
+            <select class="inp" id="a-role" style="width:auto"><option value="admin">Admin</option><option value="super">Super Admin</option><option value="moderator">Moderator</option></select>
+            <button class="btn pri" id="a-add"><span class="ms">add</span>Add</button>
           </div>
           <div class="hint" id="a-hint"></div>
         </div>
@@ -420,6 +423,24 @@ tbody tr:hover{background:var(--soft)}
       </section>
 
       <section class="tab" id="tab-analytics"><div class="bar"><select class="inp" id="an-range" style="width:auto"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option></select><button class="btn" id="an-ref">Refresh</button></div><div id="an-body"></div></section><section class="tab" id="tab-appeals"><div class="card"><h3><span class="ms">support_agent</span>Ban appeals</h3><div id="ap-list"></div></div></section>
+      <!-- DOWNLOADS -->
+      <section class="tab" id="tab-downloads">
+        <div class="stats" id="dl-stats"></div>
+        <div class="card">
+          <div class="bar">
+            <input class="inp" id="dl-q" placeholder="Search user, name or file…" style="flex:1;min-width:200px">
+            <select class="inp" id="dl-range" style="width:auto"><option value="1">Last 24 hours</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option><option value="0">All time</option></select>
+            <select class="inp" id="dl-method" style="width:auto"><option value="">All methods</option><option value="viewer">Viewer</option><option value="menu">Menu</option><option value="bulk">Bulk</option><option value="direct">Direct</option><option value="app">In-app</option></select>
+            <button class="btn" id="dl-ref"><span class="ms">refresh</span>Refresh</button>
+            <button class="btn" id="dl-csv"><span class="ms">download</span>Export CSV</button>
+          </div>
+          <div class="tw"><table><thead><tr><th>Time</th><th>User</th><th>File</th><th>Size</th><th>Method</th></tr></thead><tbody id="dl-body"></tbody></table></div>
+          <div class="empty" id="dl-empty" style="display:none">No downloads match these filters</div>
+          <div class="bar" style="margin-top:12px;justify-content:space-between"><span id="dl-info" style="font-size:12px;color:var(--muted)"></span><button class="btn" id="dl-more">Load more</button></div>
+        </div>
+        <div class="card"><h3><span class="ms">person</span>Top downloaders</h3><div id="dl-top"></div></div>
+        <div class="card"><h3><span class="ms">description</span>Most downloaded files</h3><div id="dl-files"></div></div>
+      </section>
       <!-- TOOLS -->
       <section class="tab" id="tab-tools">
         <div class="card">
@@ -454,7 +475,7 @@ tbody tr:hover{background:var(--soft)}
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { getFirestore, collection, doc, getDoc, getDocs, setDoc as _setDoc, deleteDoc as _deleteDoc, updateDoc as _updateDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, addDoc, arrayRemove, getCountFromServer, getAggregateFromServer, sum, writeBatch as _writeBatch, Timestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { getFirestore, collection, doc, getDoc, getDocs, setDoc as _setDoc, deleteDoc as _deleteDoc, updateDoc as _updateDoc, onSnapshot, query, where, orderBy, limit, startAfter, serverTimestamp, addDoc, arrayRemove, getCountFromServer, getAggregateFromServer, sum, writeBatch as _writeBatch, Timestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const firebaseConfig={apiKey:"AIzaSyDUcT6hVqLHy3pYzwg1oktI7amTpF9Qj4c",authDomain:"mart-drive.firebaseapp.com",projectId:"mart-drive",storageBucket:"mart-drive.firebasestorage.app",messagingSenderId:"829348083361",appId:"1:829348083361:web:d6e91ccec70c2b9d53e2e0",measurementId:"G-J2ERB07TW0"};
 const SUPER='rovermdashfaq@gmail.com';
@@ -496,7 +517,22 @@ const bytes=n=>{n=+n||0;if(n<1024)return n+' B';const u=['KB','MB','GB','TB'];le
 const toast=(m,t='')=>{const d=document.createElement('div');d.className='toast '+t;d.textContent=m;$('toasts').appendChild(d);setTimeout(()=>d.remove(),3800)};
 const avatar=u=>u.photoURL?`<div class="av"><img src="${esc(u.photoURL)}" referrerpolicy="no-referrer" alt="" onerror="this.parentNode.textContent='${esc((u.name||u.email||'?')[0].toUpperCase())}'"></div>`:`<div class="av">${esc((u.name||u.email||'?')[0].toUpperCase())}</div>`;
 
-let me=null, isSuper=false;
+let me=null, isSuper=false, myRole='admin';
+const ROLE_NAME={super:'Super Admin',admin:'Admin',moderator:'Moderator'};
+/* tabs each role can open (Super Admin and Admin share the same tabs; Super Admin manages team members) */
+const PERMS={
+  moderator:['dash','users','notify','appeals'],
+  admin:['dash','users','mail','notify','admins','blocked','orgs','activity','analytics','appeals','tools','downloads']
+};
+const tabAllowed=t=>(myRole==='moderator'?PERMS.moderator:PERMS.admin).includes(t);
+function applyRole(){
+  const allowed=myRole==='moderator'?PERMS.moderator:PERMS.admin;
+  document.querySelectorAll('.nv').forEach(b=>b.style.display=allowed.includes(b.dataset.tab)?'':'none');
+  document.body.classList.toggle('is-mod',myRole==='moderator');
+  $('me-role').textContent=ROLE_NAME[myRole];
+  const cur=document.querySelector('.nv.on')?.dataset.tab;
+  if(!allowed.includes(cur))go('dash');
+}
 let users=[], blocked=new Map(), admins=new Map(), orgs=[], unsubs=[];
 let selected=new Set(), page=0; const PER=25;
 let counts={files:0,folders:0,notes:0,bytes:0};
@@ -511,8 +547,11 @@ $('btn-out').onclick=async()=>{await signOut(auth);location.reload()};
 
 async function checkAdmin(user){
   const email=low(user.email);
-  if(email===SUPER) return {ok:true,sup:true};
-  try{const s=await getDoc(doc(db,'admins',email));if(s.exists())return {ok:true,sup:false}}catch(e){console.warn(e)}
+  if(email===SUPER) return {ok:true,role:'super'};
+  try{
+    const s=await getDoc(doc(db,'admins',email));
+    if(s.exists()){const r=s.data().role;return {ok:true,role:(r==='super'||r==='moderator')?r:'admin'}}
+  }catch(e){console.warn(e)}
   return {ok:false};
 }
 onAuthStateChanged(auth,async user=>{
@@ -524,11 +563,11 @@ onAuthStateChanged(auth,async user=>{
     $('g-out').onclick=async()=>{await signOut(auth)};
     $('gate').style.display='flex';$('app').classList.remove('on');return;
   }
-  me=user;isSuper=r.sup;lastSeen=Date.now();
+  me=user;myRole=r.role;isSuper=myRole==='super';lastSeen=Date.now();
   $('gate').style.display='none';$('app').classList.add('on');
   $('me-img').src=user.photoURL||'';$('me-img').style.display=user.photoURL?'block':'none';
   $('me-name').textContent=user.displayName||user.email;
-  $('me-role').textContent=isSuper?'Super Admin':'Admin';
+  applyRole();
   startListeners();loadCounts();setTimeout(housekeeping,2500);
 });
 function stopAll(){unsubs.forEach(u=>u());unsubs=[]}
@@ -537,7 +576,7 @@ function startListeners(){
   unsubs.push(onSnapshot(collection(db,'users'),s=>{users=s.docs.map(d=>({id:d.id,...d.data()}));renderAll()},err('Users')));
   unsubs.push(onSnapshot(collection(db,'blockedUsers'),s=>{blocked=new Map(s.docs.map(d=>[d.id,{id:d.id,...d.data()}]));renderAll()},err('Blocked list')));
   unsubs.push(onSnapshot(collection(db,'admins'),s=>{admins=new Map(s.docs.map(d=>[d.id,{id:d.id,...d.data()}]));renderAll()},err('Admins')));
-  unsubs.push(onSnapshot(collection(db,'organizations'),s=>{orgs=s.docs.map(d=>({id:d.id,...d.data()}));renderAll()},err('Organizations')));
+  if(myRole!=='moderator')unsubs.push(onSnapshot(collection(db,'organizations'),s=>{orgs=s.docs.map(d=>({id:d.id,...d.data()}));renderAll()},err('Organizations')));
 }
 async function loadCounts(){
   try{
@@ -556,8 +595,9 @@ const lastLogin=u=>toDate(u.lastLogin)?.getTime()||0;
 const joined=u=>toDate(u.createdAt)?.getTime()||0;
 
 /* ---------------- tabs ---------------- */
-const TITLES={dash:'Dashboard',users:'Users',mail:'Send Email',notify:'Notices & Warnings',admins:'Admin Management',blocked:'Blocked List',orgs:'Organizations',activity:'Activity Log',tools:'Tools'};
+const TITLES={dash:'Dashboard',users:'Users',mail:'Send Email',notify:'Notices & Warnings',admins:'Admin Management',blocked:'Blocked List',orgs:'Organizations',activity:'Activity Log',downloads:'Downloads',tools:'Tools'};
 function go(t){
+  if(!tabAllowed(t))t='dash';
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.id==='tab-'+t));
   document.querySelectorAll('.nv').forEach(x=>x.classList.toggle('on',x.dataset.tab===t));
   $('title').textContent=TITLES[t];closeSide();
@@ -636,8 +676,9 @@ function filtered(){
   return l;
 }
 function statusPills(u){
-  const e=low(u.email);
-  return (e===SUPER?'<span class="pill sup">Super Admin</span>':admins.has(e)?'<span class="pill adm">Admin</span>':'')+(isBlocked(u)?'<span class="pill bad">Blocked</span>':'<span class="pill ok">Active</span>');
+  const e=low(u.email),a=admins.get(e),r=e===SUPER?'super':(a?(a.role||'admin'):'');
+  const pc={super:'sup',admin:'adm',moderator:'gray'}[r]||'adm';
+  return (r?`<span class="pill ${pc}">${ROLE_NAME[r]}</span>`:'')+(isBlocked(u)?'<span class="pill bad">Blocked</span>':'<span class="pill ok">Active</span>');
 }
 function renderUsers(){
   const l=filtered(),pages=Math.max(1,Math.ceil(l.length/PER));if(page>=pages)page=pages-1;
@@ -655,10 +696,10 @@ function renderUsers(){
       <td class="acts">
         <button class="ib" data-a="info" title="Details"><span class="ms">info</span></button>
         <button class="ib" data-a="view" title="View files (read-only)"><span class="ms">visibility</span></button>
-        <button class="ib" data-a="mail" title="Send email"><span class="ms">mail</span></button>
+        <button class="ib adm-only" data-a="mail" title="Send email"><span class="ms">mail</span></button>
         <button class="ib" data-a="warn" title="Send warning"><span class="ms">report</span></button>
-        ${prot?'':isBlocked(u)?'<button class="ib" data-a="unblock" title="Unblock"><span class="ms">lock_open</span></button>':'<button class="ib" data-a="block" title="Block"><span class="ms">block</span></button>'}
-        ${prot?'':'<button class="ib red" data-a="del" title="Delete"><span class="ms">delete</span></button>'}
+        ${prot?'':isBlocked(u)?'<button class="ib adm-only" data-a="unblock" title="Unblock"><span class="ms">lock_open</span></button>':'<button class="ib adm-only" data-a="block" title="Block"><span class="ms">block</span></button>'}
+        ${prot?'':'<button class="ib red adm-only" data-a="del" title="Delete"><span class="ms">delete</span></button>'}
       </td></tr>`}).join('');
   $('u-info').textContent=`Showing ${l.length?page*PER+1:0}–${Math.min(l.length,page*PER+PER)} of ${l.length}`;
   $('u-prev').disabled=page===0;$('u-next').disabled=page>=pages-1;
@@ -838,26 +879,40 @@ function csv(list){
 $('u-csv').onclick=()=>csv(filtered());$('t-csv').onclick=()=>csv(users);
 
 /* ---------------- admins ---------------- */
+const ROLE_OPTS=sel=>[['admin','Admin'],['super','Super Admin'],['moderator','Moderator']].map(([v,l])=>`<option value="${v}"${v===sel?' selected':''}>${l}</option>`).join('');
 function renderAdmins(){
-  $('a-hint').textContent=isSuper?'New admins can manage users and blocks, but cannot add/remove other admins. Only the Super Admin (you) can do that.':'Only the Super Admin can add or remove admins.';
-  $('a-add').disabled=!isSuper;$('a-email').disabled=!isSuper;
+  $('a-hint').textContent=isSuper?'Super Admins can add Super Admins, Admins and Moderators, and change their roles. Admins and Moderators can only view this list.':'Only a Super Admin can add or change team members.';
+  $('a-add').disabled=!isSuper;$('a-email').disabled=!isSuper;$('a-role').disabled=!isSuper;
   $('a-list').innerHTML=users.filter(u=>!isAdminEmail(u.email)).map(u=>`<option value="${esc(u.email)}">${esc(u.name||'')}</option>`).join('');
-  const rows=[{id:SUPER,sup:true},...[...admins.values()].sort((a,b)=>(toDate(a.addedAt)||0)-(toDate(b.addedAt)||0))];
+  const rows=[{id:SUPER,role:'super',sup:true},...[...admins.values()].sort((a,b)=>(toDate(a.addedAt)||0)-(toDate(b.addedAt)||0))];
+  const pills={super:'<span class="pill sup">Super Admin</span>',admin:'<span class="pill adm">Admin</span>',moderator:'<span class="pill gray">Moderator</span>'};
   $('a-body').innerHTML=rows.map(a=>{
-    const u=users.find(x=>low(x.email)===a.id)||{email:a.id,name:a.name||'',photoURL:a.photoURL||''};
-    return `<tr><td><div class="u">${avatar(u)}<div style="min-width:0"><b>${esc(u.name||'—')}</b><span>${esc(a.id)}</span></div></div></td><td>${a.sup?'<span class="pill sup">Super Admin</span>':'<span class="pill adm">Admin</span>'}</td><td>${a.sup?'—':esc(a.addedBy||'')+' · '+fmtD(a.addedAt)}</td><td class="acts">${a.sup||!isSuper?'':`<button class="btn sm dng" data-e="${esc(a.id)}"><span class="ms" style="font-size:16px">person_remove</span>Remove</button>`}</td></tr>`}).join('');
+    const e=low(a.id),role=a.sup?'super':(a.role||'admin');
+    const u=users.find(x=>low(x.email)===e)||{email:a.id,name:a.name||'',photoURL:a.photoURL||''};
+    const roleCell=(a.sup||!isSuper||e===low(me.email))?pills[role]:`<select class="rsel" data-rrole="${esc(a.id)}">${ROLE_OPTS(role)}</select>`;
+    const rm=(a.sup||!isSuper||e===low(me.email))?'':`<button class="btn sm dng" data-e="${esc(a.id)}"><span class="ms" style="font-size:16px">person_remove</span>Remove</button>`;
+    return `<tr><td><div class="u">${avatar(u)}<div style="min-width:0"><b>${esc(u.name||'—')}</b><span>${esc(a.id)}</span></div></div></td><td>${roleCell}</td><td>${a.sup?'—':esc(a.addedBy||'')+' · '+fmtD(a.addedAt)}</td><td class="acts">${rm}</td></tr>`}).join('');
 }
 $('a-add').onclick=async()=>{
-  const e=low($('a-email').value);
+  if(!isSuper)return;
+  const e=low($('a-email').value),role=$('a-role').value;
   if(!isEmail(e))return toast('Enter a valid Gmail address','error');
-  if(e===SUPER||admins.has(e))return toast('Already an admin','error');
-  if(blocked.has(e))return toast('Blocked users cannot be admins. Unblock first.','error');
+  if(e===SUPER||admins.has(e))return toast('Already a team member','error');
+  if(blocked.has(e))return toast('Blocked users cannot be team members. Unblock first.','error');
   const u=users.find(x=>low(x.email)===e);
-  const r=await confirmBox('Make this user an admin?',`<b>${esc(e)}</b> will be able to view all users, block/delete them, and send emails.`,'Make Admin',false);
+  const label=ROLE_NAME[role];
+  const desc={admin:'manage users, blocks and emails',super:'have full control, including adding and changing other team members',moderator:'view users, send warnings and notices to selected users, and handle appeals'}[role];
+  const r=await confirmBox('Add as '+label+'?',`<b>${esc(e)}</b> will be able to ${desc}.`,'Add '+label,false);
   if(!r)return;
-  try{await setDoc(doc(db,'admins',e),{email:e,name:u?.name||'',photoURL:u?.photoURL||'',addedBy:low(me.email),addedAt:serverTimestamp()});$('a-email').value='';toast('Admin added','success')}
+  try{await setDoc(doc(db,'admins',e),{email:e,role,name:u?.name||'',photoURL:u?.photoURL||'',addedBy:low(me.email),addedAt:serverTimestamp()});$('a-email').value='';toast(label+' added','success')}
   catch(err){toast('Failed: '+(err.code||err.message),'error')}
 };
+$('a-body').addEventListener('change',async e=>{
+  const sel=e.target.closest('[data-rrole]');if(!sel||!isSuper)return;
+  const id=sel.dataset.rrole;
+  try{await updateDoc(doc(db,'admins',id),{role:sel.value,roleChangedBy:low(me.email),roleChangedAt:serverTimestamp()});toast('Role updated to '+ROLE_NAME[sel.value],'success')}
+  catch(err){toast('Failed: '+(err.code||err.message),'error');renderAdmins()}
+});
 $('a-body').addEventListener('click',async e=>{
   const b=e.target.closest('[data-e]');if(!b)return;
   const r=await confirmBox('Remove this admin?',`<b>${esc(b.dataset.e)}</b> will no longer be an admin.`,'Remove',true);if(!r)return;
@@ -1160,8 +1215,8 @@ function nRecipients(){
 }
 function renderNotify(rebuildOrgs){
   const warn=nType()==='warning';
-  document.querySelectorAll('#n-aud input').forEach(i=>{const lock=warn&&(i.value==='all'||i.value==='orgs');i.disabled=lock;i.closest('label').style.opacity=lock?.4:1});
-  if(warn&&['all','orgs'].includes(nMode()))document.querySelector('#n-aud [value=selected]').checked=true;
+  document.querySelectorAll('#n-aud input').forEach(i=>{const lock=(warn||myRole==='moderator')&&(i.value==='all'||i.value==='orgs');i.disabled=lock;i.closest('label').style.opacity=lock?.4:1});
+  if((warn||myRole==='moderator')&&['all','orgs'].includes(nMode()))document.querySelector('#n-aud [value=selected]').checked=true;
   const m=nMode();
   $('n-custom').style.display=m==='custom'?'block':'none';
   $('n-orgs').style.display=m==='orgs'?'block':'none';
@@ -1189,6 +1244,7 @@ function noticeToOrg(id){
 }
 $('n-send').onclick=async()=>{
   const type=nType(),mode=nMode(),title=$('n-title').value.trim(),body=$('n-body').value.trim(),l=nRecipients();
+  if(myRole==='moderator'&&(mode==='all'||mode==='orgs'))return toast('Moderators can only send to selected users or custom emails','error');
   if(type==='warning'&&(mode==='all'||mode==='orgs'))return toast('Warnings can only be sent to selected users','error');
   if(!title)return toast('Enter a title','error');
   if(!body)return toast('Enter a message','error');
@@ -1217,7 +1273,7 @@ async function loadNoticeHistory(){
     const s=await getDocs(query(collection(db,'adminNotices'),orderBy('createdAt','desc'),limit(30)));
     box.innerHTML=s.docs.length?s.docs.map(d=>{const x=d.data();
       const aud=x.audience==='all'?'All users':x.audience==='orgs'?'Orgs: '+esc((x.orgNames||[]).join(', ')):x.audience==='selected'?'Selected users':'Custom list';
-      return `<div class="log" style="align-items:center;flex-wrap:wrap" data-id="${esc(d.id)}"><span class="t">${fmtDT(x.createdAt)}</span><span style="flex:1;min-width:200px"><span class="pill ${x.type==='warning'?'bad':'adm'}">${x.type==='warning'?'Warning':'Notice'}</span><b>${esc(x.title)}</b><br><small style="color:var(--muted)">${aud} · ${x.count||0} recipients · by ${esc(x.by||'')}${x.recalled?' · <b>recalled</b>':''}</small></span>${x.recalled?'':`<button class="btn sm" data-recall="1"><span class="ms" style="font-size:16px">undo</span>Recall</button>`}</div>`}).join(''):'<div class="empty">Nothing sent yet</div>';
+      return `<div class="log" style="align-items:center;flex-wrap:wrap" data-id="${esc(d.id)}"><span class="t">${fmtDT(x.createdAt)}</span><span style="flex:1;min-width:200px"><span class="pill ${x.type==='warning'?'bad':'adm'}">${x.type==='warning'?'Warning':'Notice'}</span><b>${esc(x.title)}</b><br><small style="color:var(--muted)">${aud} · ${x.count||0} recipients · by ${esc(x.by||'')}${x.recalled?' · <b>recalled</b>':''}</small></span>${x.recalled?'':`<button class="btn sm adm-only" data-recall="1"><span class="ms" style="font-size:16px">undo</span>Recall</button>`}</div>`}).join(''):'<div class="empty">Nothing sent yet</div>';
     box.onclick=async e=>{
       const b=e.target.closest('[data-recall]');if(!b)return;const id=b.closest('[data-id]').dataset.id;
       const c=await confirmBox('Recall this message?','It is removed from every user’s inbox (users who already read it keep what they saw).','Recall',true);if(!c)return;
@@ -1260,7 +1316,7 @@ async function loadAppeals(){
   try{
     const s=await getDocs(query(collection(db,'supportTickets'),orderBy('createdAt','desc'),limit(100)));
     $('c-appeals').textContent=s.docs.filter(d=>d.data().status==='open').length;
-    box.innerHTML=s.docs.length?s.docs.map(d=>{const t=d.data();return`<div class="log" style="flex-wrap:wrap;align-items:flex-start" data-id="${esc(d.id)}" data-e="${esc(t.email)}"><span class="t">${fmtDT(t.createdAt)}</span><span style="flex:1;min-width:220px"><span class="pill ${t.status==='open'?'bad':'ok'}">${esc(t.status)}</span> <b>${esc(t.email)}</b>${t.name?' · '+esc(t.name):''}<br><span style="white-space:pre-wrap">${esc(t.message)}</span></span><span style="display:flex;gap:6px;flex-wrap:wrap">${t.status==='open'?'<button class="btn sm" data-a="unblock">Unblock</button><button class="btn sm" data-a="close">Reject</button>':''}${isSuper?'<button class="btn sm dng" data-a="del">Delete</button>':''}</span></div>`}).join(''):'<div class="empty">No appeals</div>';
+    box.innerHTML=s.docs.length?s.docs.map(d=>{const t=d.data();return`<div class="log" style="flex-wrap:wrap;align-items:flex-start" data-id="${esc(d.id)}" data-e="${esc(t.email)}"><span class="t">${fmtDT(t.createdAt)}</span><span style="flex:1;min-width:220px"><span class="pill ${t.status==='open'?'bad':'ok'}">${esc(t.status)}</span> <b>${esc(t.email)}</b>${t.name?' · '+esc(t.name):''}<br><span style="white-space:pre-wrap">${esc(t.message)}</span></span><span style="display:flex;gap:6px;flex-wrap:wrap">${t.status==='open'?'<button class="btn sm adm-only" data-a="unblock">Unblock</button><button class="btn sm" data-a="close">Reject</button>':''}${isSuper?'<button class="btn sm dng" data-a="del">Delete</button>':''}</span></div>`}).join(''):'<div class="empty">No appeals</div>';
     box.onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const row=b.closest('[data-id]'),id=row.dataset.id,em=row.dataset.e,a=b.dataset.a;
       try{
         if(a==='unblock'){await deleteDoc(doc(db,'blockedUsers',low(em)));await updateDoc(doc(db,'supportTickets',id),{status:'resolved',resolvedBy:low(me.email),resolvedAt:serverTimestamp()})}
@@ -1371,7 +1427,7 @@ const R={
 'Links that never expire':[()=>links(x=>!x.expiresAt),revoke],
 'Organizations':[async()=>{const [o,f]=await Promise.all(['organizations','files'].map(load));return o.map(x=>({_key:x._id,Name:x.name||'',Owner:x.ownerEmail||'',Members:(x.members||[]).length,Files:f.filter(y=>y.orgId===x._id).length,MB:mb(f.reduce((s,y)=>s+(y.orgId===x._id?+y.size||0:0),0))}))}]
 };
-const fab=document.createElement('button');fab.textContent='Console';fab.style.cssText='position:fixed;right:16px;bottom:76px;z-index:2500;padding:10px 16px;background:#1d4ed8;color:#fff;border:0;border-radius:20px';
+const fab=document.createElement('button');fab.className='adm-only';fab.textContent='Console';fab.style.cssText='position:fixed;right:16px;bottom:76px;z-index:2500;padding:10px 16px;background:#1d4ed8;color:#fff;border:0;border-radius:20px';
 const d=document.createElement('dialog');d.style.cssText='width:96vw;max-width:1000px;height:86vh;padding:12px;border:0;border-radius:10px';
 d.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:8px"><select aria-label="Report">${Object.keys(R).map(k=>`<option>${k}</option>`).join('')}</select><input type="search" placeholder="Filter rows" aria-label="Filter rows"><button data-a="refresh">Refresh</button><button data-a="csv">Export CSV</button><button data-a="backup">Backup JSON</button><button data-a="close">Close</button><span data-acts></span></div><p></p><div style="overflow:auto;max-height:68vh"></div>`;
 document.body.append(fab,d);
@@ -1398,6 +1454,105 @@ if(a==='backup'){status.textContent='Preparing backup…';const out={},miss=[];f
 if(act){const keys=[...picked],fn=R[sel_.value][1][act];if(!keys.length)return toast('Select rows first','error');if(!confirm(act+': '+keys.length+' item(s)?'))return;let bad=0;for(const k of keys){try{await fn(k)}catch(x){bad++}}
 toast(bad?bad+' failed':'Done',bad?'error':'success');Object.keys(cache).forEach(k=>delete cache[k]);show()}};
 }
+/* ---------------- download audit (D1) ----------------
+   Records come from the `downloads` collection. Admins see metadata only:
+   who downloaded what, how big, when and through which path. File content is never shown here. */
+const DL={cur:null,rows:[],range:7,method:'',q:'',busy:false,done:false};
+const DL_METHODS={viewer:'Viewer',menu:'Menu',bulk:'Bulk',direct:'Direct',app:'In-app'};
+const dlSafe=v=>{const s=String(v??'');return /^[=+\-@]/.test(s)?"'"+s:s};
+const dlBase=days=>days?[where('createdAt','>=',Timestamp.fromDate(new Date(Date.now()-days*864e5)))]:[];
+const fmtSize=b=>{let n=+b||0;if(!n)return '—';const u=['B','KB','MB','GB'];let i=0;while(n>=1024&&i<3){n/=1024;i++}return n.toFixed(i?1:0)+' '+u[i]};
+const dlMatch=r=>{const q=low(DL.q);return(!DL.method||r.method===DL.method)&&(!q||low(r.email).includes(q)||low(r.name).includes(q)||low(r.fileName).includes(q))};
+
+async function dlStats(){
+  const P=[['Last 24 hours',1,'schedule'],['Last 7 days',7,'date_range'],['Last 30 days',30,'calendar_month']];
+  try{
+    const res=await Promise.all(P.map(async([,d])=>{
+      const q=query(collection(db,'downloads'),...dlBase(d));
+      const[c,a]=await Promise.all([getCountFromServer(q),getAggregateFromServer(q,{bytes:sum('size')})]);
+      return{n:c.data().count,b:a.data().bytes||0};
+    }));
+    $('dl-stats').innerHTML=res.map((r,i)=>`<div class="stat"><div class="l"><span class="ms">${P[i][2]}</span>${P[i][0]}</div><div class="v">${r.n.toLocaleString()}</div><div class="s">${fmtSize(r.b)} downloaded</div></div>`).join('');
+  }catch(e){$('dl-stats').innerHTML=`<div class="empty">Stats unavailable: ${esc(e.code||e.message)}</div>`}
+}
+
+async function dlFetch(reset){
+  if(DL.busy)return;DL.busy=true;
+  if(reset){DL.cur=null;DL.rows=[];DL.done=false}
+  $('dl-more').disabled=true;
+  try{
+    const cons=[...dlBase(DL.range),orderBy('createdAt','desc')];
+    if(DL.cur)cons.push(startAfter(DL.cur));
+    cons.push(limit(200));
+    const s=await getDocs(query(collection(db,'downloads'),...cons));
+    DL.rows.push(...s.docs.map(d=>({id:d.id,...d.data()})));
+    if(s.docs.length)DL.cur=s.docs[s.docs.length-1];
+    DL.done=s.docs.length<200;
+  }catch(e){toast('Failed to load downloads: '+(e.code||e.message),'error')}
+  finally{DL.busy=false;$('dl-more').disabled=false}
+  dlRender();
+}
+
+function dlRender(){
+  const v=DL.rows.filter(dlMatch);
+  $('dl-body').innerHTML=v.map(r=>`<tr><td style="white-space:nowrap">${fmtDT(r.createdAt)}</td><td><span class="dl-pick" data-e="${esc(r.email)}" style="cursor:pointer;color:var(--blue);font-weight:600" title="Show only this user">${esc(r.email)}</span>${r.name?`<div style="font-size:12px;color:var(--muted)">${esc(r.name)}</div>`:''}</td><td style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(r.fileName)}">${esc(r.fileName||'—')}</td><td style="white-space:nowrap">${fmtSize(r.size)}</td><td><span class="pill gray">${esc(DL_METHODS[r.method]||r.method||'—')}</span></td></tr>`).join('');
+  $('dl-empty').style.display=v.length?'none':'block';
+  $('dl-info').textContent=`${v.length} shown · ${DL.rows.length} loaded${DL.done?' (end of list)':''}`;
+  $('dl-more').style.display=DL.done?'none':'';
+  const users=new Map(),files=new Map();
+  v.forEach(r=>{users.set(r.email,(users.get(r.email)||0)+1);const f=r.fileName||'—';files.set(f,(files.get(f)||0)+1)});
+  const top=m=>[...m].sort((a,b)=>b[1]-a[1]).slice(0,10);
+  $('dl-top').innerHTML=top(users).map(([e,n])=>`<div class="log"><span class="t">${n} download${n>1?'s':''}</span><span style="flex:1;min-width:0"><span class="dl-pick" data-e="${esc(e)}" style="cursor:pointer;color:var(--blue);font-weight:600">${esc(e)}</span></span></div>`).join('')||'<div class="empty">No downloads in this view</div>';
+  $('dl-files').innerHTML=top(files).map(([f,n])=>`<div class="log"><span class="t">${n}×</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f)}</span></div>`).join('')||'<div class="empty">No downloads in this view</div>';
+}
+
+function dlPurge(){
+  if(!isSuper||$('dl-purge'))return;
+  const c=document.createElement('div');c.className='card';c.id='dl-purge';
+  c.innerHTML=`<h3><span class="ms">delete_sweep</span>Retention <span class="pill sup">Super Admin</span></h3><p style="color:var(--muted);font-size:13px;margin-bottom:12px">Download records are kept for audit. Remove old records to free storage. This cannot be undone.</p><div class="bar"><select class="inp" id="dl-age" style="width:auto"><option value="90">Older than 90 days</option><option value="180">Older than 180 days</option><option value="365">Older than 1 year</option></select><button class="btn sm dng" id="dl-del"><span class="ms" style="font-size:16px">delete</span>Delete old logs</button></div>`;
+  $('tab-downloads').appendChild(c);
+  $('dl-del').onclick=async()=>{
+    const d=+$('dl-age').value;
+    if(!await confirmBox('Delete download logs?','All download records older than '+d+' days will be permanently deleted.','Delete',true))return;
+    try{await delQuery(query(collection(db,'downloads'),where('createdAt','<',Timestamp.fromDate(new Date(Date.now()-d*864e5)))));toast('Deleted','success');loadDl()}
+    catch(e){toast('Failed: '+(e.code||e.message),'error')}
+  };
+}
+
+function loadDl(){dlStats();dlFetch(true);dlPurge()}
+
+$('tab-downloads').addEventListener('click',e=>{const t=e.target.closest('.dl-pick');if(!t)return;DL.q=t.dataset.e;$('dl-q').value=DL.q;dlRender()});
+$('dl-q').oninput=()=>{DL.q=$('dl-q').value.trim();dlRender()};
+$('dl-method').onchange=()=>{DL.method=$('dl-method').value;dlRender()};
+$('dl-range').onchange=()=>{DL.range=+$('dl-range').value;loadDl()};
+$('dl-ref').onclick=()=>loadDl();
+$('dl-more').onclick=()=>dlFetch(false);
+
+$('dl-csv').onclick=async()=>{
+  const btn=$('dl-csv');btn.disabled=true;
+  try{
+    const all=[];let cur=null;
+    for(let i=0;i<25;i++){ /* up to 5,000 records in the selected range */
+      const cons=[...dlBase(DL.range),orderBy('createdAt','desc')];
+      if(cur)cons.push(startAfter(cur));
+      cons.push(limit(200));
+      const s=await getDocs(query(collection(db,'downloads'),...cons));
+      all.push(...s.docs.map(d=>({id:d.id,...d.data()})));
+      if(s.docs.length<200)break;
+      cur=s.docs[s.docs.length-1];
+    }
+    const v=all.filter(dlMatch);
+    dl('downloads-'+new Date().toISOString().slice(0,10)+'.csv',csv([
+      ['Time (UTC)','Email','Name','File','Size (bytes)','Method','Org ID','File ID'],
+      ...v.map(r=>[toDate(r.createdAt)?.toISOString()||'',dlSafe(r.email),dlSafe(r.name),dlSafe(r.fileName),r.size||0,DL_METHODS[r.method]||r.method||'',r.orgId||'',r.fileId||''])
+    ]));
+    toast('Exported '+v.length+' rows','success');
+  }catch(e){toast('Export failed: '+(e.code||e.message),'error')}
+  finally{btn.disabled=false}
+};
+
+{const _gDL=go;go=function(t){_gDL(t);if(t==='downloads')loadDl()}}
+
 </script>
 </body>
 </html>
