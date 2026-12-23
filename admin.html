@@ -1466,14 +1466,17 @@ const dlMatch=r=>{const q=low(DL.q);return(!DL.method||r.method===DL.method)&&(!
 
 async function dlStats(){
   const P=[['Last 24 hours',1,'schedule'],['Last 7 days',7,'date_range'],['Last 30 days',30,'calendar_month']];
-  try{
-    const res=await Promise.all(P.map(async([,d])=>{
-      const q=query(collection(db,'downloads'),...dlBase(d));
-      const[c,a]=await Promise.all([getCountFromServer(q),getAggregateFromServer(q,{bytes:sum('size')})]);
-      return{n:c.data().count,b:a.data().bytes||0};
-    }));
-    $('dl-stats').innerHTML=res.map((r,i)=>`<div class="stat"><div class="l"><span class="ms">${P[i][2]}</span>${P[i][0]}</div><div class="v">${r.n.toLocaleString()}</div><div class="s">${fmtSize(r.b)} downloaded</div></div>`).join('');
-  }catch(e){$('dl-stats').innerHTML=`<div class="empty">Stats unavailable: ${esc(e.code||e.message)}</div>`}
+  /* each card loads on its own, so one failing query never blanks the whole row */
+  const cards=await Promise.all(P.map(async([label,d,ic])=>{
+    try{
+      const n=(await getCountFromServer(query(collection(db,'downloads'),...dlBase(d)))).data().count;
+      return `<div class="stat"><div class="l"><span class="ms">${ic}</span>${label}</div><div class="v">${n.toLocaleString()}</div><div class="s">downloads</div></div>`;
+    }catch(e){
+      console.warn('dl-stats',e);
+      return `<div class="stat"><div class="l"><span class="ms">${ic}</span>${label}</div><div class="v">—</div><div class="s">${esc(e.code||'error')}</div></div>`;
+    }
+  }));
+  $('dl-stats').innerHTML=cards.join('');
 }
 
 async function dlFetch(reset){
