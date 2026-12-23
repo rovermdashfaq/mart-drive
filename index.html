@@ -4658,7 +4658,52 @@ add('Insights','count by extension',()=>info('Extensions',count(x=>file(x)?[xt(x
 add('Insights','count by owner',()=>info('Owners',count(x=>x.by?[x.by]:[])));
 add('Insights','size of selection',out(l=>info('Total size',[l.length+' items, '+fmtSize(l.reduce((s,x)=>s+sz(x),0))])));
 console.log('Added:',A.length-n0);
-const fab=document.createElement('button');fab.className='btn';fab.style.cssText='position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:60';
+/* pack 3 */
+const n3=A.length,show=(n,f)=>{P[n]=f;add('Show only',n,()=>{S.f=n;save();render()})};
+for(const l of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ')show('names starting with '+l,x=>nm(x).toUpperCase().startsWith(l));
+const split=s=>{const m=s.match(/^(.*?)(\.[^.]{1,8})?$/);return[m[1],m[2]||'']};
+const rename=(label,f,question)=>async()=>{const l=curList.filter(x=>sel.has(keyOf(x))&&(x.kind==='file'||x.kind==='folder'));if(!l.length)return toast('Select files or folders first','error');
+let v='',w='';if(question){v=prompt(question);if(!v)return;if(label==='replace text'){w=prompt('Replace with');if(w===null)return}}
+const plan=l.map((x,i)=>{const[b,e]=x.kind==='file'?split(nm(x)):[nm(x),''];return[x,f(b,i,v,w,x).trim()+e]}).filter(([x,n])=>n&&n!==nm(x));
+if(!plan.length||!confirm(plan.slice(0,5).map(([x,n])=>nm(x)+' → '+n).join('\n')+`\n\nRename ${plan.length} item(s)?`))return;
+let bad=0;for(const[x,name]of plan){try{await upd(x,{name})}catch(e){bad++}}toast(bad?bad+' failed':'Renamed',bad?'error':'success');render()};
+for(const[n,f,q]of[['add prefix',(b,i,v)=>v+b,'Prefix'],['add suffix',(b,i,v)=>b+v,'Suffix'],['replace text',(b,i,v,w)=>b.split(v).join(w),'Find'],['number in order',(b,i,v)=>v+' '+String(i+1).padStart(3,'0'),'Base name'],
+['lowercase',b=>b.toLowerCase()],['uppercase',b=>b.toUpperCase()],['title case',b=>b.replace(/\b[a-z]/g,c=>c.toUpperCase())],['spaces to underscores',b=>b.replace(/\s+/g,'_')],['underscores to spaces',b=>b.replace(/_+/g,' ')],['spaces to hyphens',b=>b.replace(/\s+/g,'-')],
+['remove extra spaces',b=>b.replace(/\s+/g,' ')],['remove copy numbers',b=>b.replace(/\s*\(\d+\)$/,'')],['remove digits',b=>b.replace(/\d+/g,'')],['add date added',(b,i,v,w,x)=>(day(x)+' '+b)]])add('Rename selected',n,rename(n,f,q));
+for(const t of 'invoice receipt bill school office client project draft final photo video music book legal medical tax home shared backup later family-docs exam class health insurance contract design code data'.split(' '))add('Edit selected','tag as '+t,edit('Tag as '+t,addTag(t)));
+const tint=c=>`body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9999;background:${c};opacity:.08}`;
+for(const[n,c]of Object.entries({Sepia:'#a0672c',Warm:'#ff8a00',Cool:'#0077ff',Mint:'#00c985',Lavender:'#8b5cf6',Pink:'#ff4fa3',Night:'#000',Sand:'#d6b25e',Ocean:'#006d8f',Forest:'#1f7a3d',Rose:'#e11d48',Grey:'#777'}))CSS[n+' screen tint']=tint(c);
+for(const v of [70,80,90,110,125,150])CSS['Zoom list '+v+'%']=g+`{zoom:${v/100}}`;
+for(const k in CSS)if(!A.some(a=>a.name===k))add('Display',k,()=>{S.on=S.on.includes(k)?S.on.filter(y=>y!==k):[...S.on,k];save();paint()});
+add('Export','copy JSON',out(l=>copy(JSON.stringify(l.map(x=>nm(x))))));
+add('Export','copy comma list',out(l=>copy(l.map(nm).join(', '))));
+add('Export','copy SQL inserts',out(l=>copy(l.map(x=>`INSERT INTO items(name,bytes) VALUES('${nm(x).replace(/'/g,"''")}',${sz(x)});`).join('\n'))));
+add('Export','share list',out(l=>navigator.share?navigator.share({title:'MART Drive',text:l.map(nm).join('\n')}).catch(()=>{}):copy(l.map(nm).join('\n'))));
+add('Insights','size by type',()=>info('Size by type',Object.entries(curList.filter(file).reduce((m,x)=>(m[xt(x)||'none']=(m[xt(x)||'none']||0)+sz(x),m),{})).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+': '+fmtSize(v))));
+add('Insights','count by month',()=>info('By month',count(x=>[day(x).slice(0,7)||'unknown'])));
+add('Insights','average file size',()=>{const f=curList.filter(file);info('Average',[f.length?fmtSize(Math.round(f.reduce((s,x)=>s+sz(x),0)/f.length)):'No files'])});
+add('Insights','empty files',()=>info('Empty files',curList.filter(x=>file(x)&&!sz(x)).map(nm)));
+add('Insights','very long names',()=>info('Over 60 characters',curList.map(nm).filter(n=>n.length>60)));
+sort('longest names first',(a,b)=>nm(b).length-nm(a).length);sort('most recently added folders first',(a,b)=>(b.kind==='folder')-(a.kind==='folder')||ts(b)-ts(a));
+sort('files before notes',(a,b)=>a.kind.localeCompare(b.kind));sort('untagged first',(a,b)=>!!a.tags?.length-!!b.tags?.length);
+console.log('Added:',A.length-n3);
+/* pack 4 */
+const n4=A.length,apply=n=>{S.f=n;save();render()},base4=Object.keys(P).filter(k=>!k.startsWith('names '));
+for(const[n,label]of[['custom: name contains','Text in name'],['custom: larger than','Minimum size in MB'],['custom: smaller than','Maximum size in MB'],['custom: newer than','Number of days'],['custom: has tag','Tag']])add('Search',n.slice(8),()=>{const v=prompt(label)?.trim();if(!v)return;const t=v.toLowerCase();
+P[n]={'custom: name contains':x=>nm(x).toLowerCase().includes(t),'custom: larger than':x=>sz(x)>+v*1048576,'custom: smaller than':x=>file(x)&&sz(x)<+v*1048576,'custom: newer than':x=>age(x)<+v,'custom: has tag':x=>(x.tags||[]).includes(t)}[n];apply(n)});
+for(const k of base4.slice(0,45)){P['all except '+k]=x=>!P[k](x);add('Hide',k,()=>apply('all except '+k))}
+const mine=()=>curList.filter(x=>sel.has(keyOf(x)));
+for(const k of base4.slice(0,12))add('Add to selection',k,()=>pick([...new Set([...mine(),...curList.filter(P[k])])]));
+for(const k of base4.slice(0,13))add('Remove from selection',k,()=>pick(mine().filter(x=>!P[k](x))));
+for(let i=1;i<=5;i++){const key=K+'_view'+i;
+add('Saved view','save to slot '+i,()=>{try{localStorage.setItem(key,JSON.stringify(S));toast('View saved','success')}catch(e){toast('Could not save','error')}});
+add('Saved view','open slot '+i,()=>{try{const v=JSON.parse(localStorage.getItem(key));if(!v)return toast('Slot is empty','error');S=v;if(S.f&&!P[S.f])S.f='';save();render()}catch(e){toast('Could not open','error')}});
+add('Saved view','delete slot '+i,()=>{try{localStorage.removeItem(key)}catch(e){}toast('Slot cleared')})}
+for(const[n,on,s]of[['reading',['Large text','Roomy cards','Full file names'],''],['privacy',['Privacy blur','Hide details','Hide tags'],''],['presentation',['Extra large text','2 columns','Hide storage card','Hide drop zone'],''],['minimal',['Hide details','Hide tags','Hide icons','Hide stars'],''],['dense',['Compact cards','Small text','4 columns'],''],
+['cleanup',['Full file names'],'largest first'],['catch-up',[],'newest first'],['archive review',['Compact cards'],'oldest first'],['accessibility',['Readable font','Large text','Reduce motion','Card borders'],''],['focus',['Hide storage card','Hide drop zone','Reduce motion'],'name A–Z']])add('Mode',n,()=>{S={on,f:'',s};save();render()});
+if(S.f&&!P[S.f])S.f='';
+console.log('Added:',A.length-n4);
+const fab=document.createElement('button');fab.className='btn';fab.style.cssText='position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:950;background:var(--blue);color:var(--on-blue)';
 const d=document.createElement('dialog');d.style.cssText='width:min(440px,92vw);height:70vh;padding:12px;border:0;border-radius:12px';
 d.innerHTML='<input type="search" placeholder="Search tools" aria-label="Search tools" style="width:100%;padding:10px;box-sizing:border-box"><div></div>';
 document.body.append(fab,d);
@@ -4677,4 +4722,4 @@ console.log('Power Tools:',A.length);
 </script>
 <a id="admin-fab" href="admin.html" title="Open Admin Panel"><span class="material-symbols-outlined">admin_panel_settings</span>Admin Panel</a>
 </body>
- </html>
+</html>
