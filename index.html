@@ -635,6 +635,7 @@ async function downloadFileInApp(x){
   const id=x.driveFileId,name=x.name||'file';
   if(_dlActive.has(id))return toast('Already downloading this file…');
   _dlActive.add(id);
+  logDownload(x,'app');
   const base=`https://www.googleapis.com/drive/v3/files/${id}?alt=media`;
   const cands=[];if(accessToken)cands.push(base+'&access_token='+accessToken);cands.push(base+'&key='+firebaseConfig.apiKey);
   const t=document.createElement('div');t.className='toast';t.textContent='Starting download…';$('toast-stack').appendChild(t);
@@ -703,8 +704,32 @@ async function downloadFileInApp(x){
   }finally{_dlActive.delete(id)}
 }
 
+/* ---------- download audit: each download start is recorded for admins (best-effort, never blocks the download) ---------- */
+function logDownload(x,method){
+  try{
+    if(!currentUser||!x)return;
+    /* "Shared with me" entries are join/share records: the real file id is in x.fileId */
+    const fid=(x.kind==='sfrom'||x.kind==='sgroup')?x.fileId:x.id;
+    if(!fid)return;
+    addDoc(collection(db,'downloads'),{
+      uid:currentUser.uid,
+      email:me(),
+      name:String(currentUser.displayName||'').slice(0,120),
+      fileId:String(fid),
+      driveFileId:String(x.driveFileId||'').slice(0,200),
+      fileName:String(x.name||'file').slice(0,300),
+      mimeType:String(x.mimeType||'').slice(0,120),
+      size:Number(x.size)||0,
+      orgId:typeof x.orgId==='string'?x.orgId:null,
+      method:method||'direct',
+      createdAt:serverTimestamp()
+    }).catch(e=>console.warn('download-log',e.code||e.message));
+  }catch(e){console.warn('download-log',e)}
+}
+
 /* Direct download: the browser's own download manager starts instantly (no waiting inside the page) */
-function downloadFile(x){
+function downloadFile(x,method='direct'){
+  logDownload(x,method);
   const url=`https://drive.usercontent.google.com/download?id=${x.driveFileId}&export=download&confirm=t`;
   const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.download=x.name||'file';a.style.display='none';
   document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),1000);
@@ -751,7 +776,7 @@ function openViewer(x,role,fid){
   viewing=x;{const pv=$('txt-pv');if(pv)window.__mvTextInto(pv,x);const im=$('modal-body').querySelector('.preview-box img');if(im)im.onclick=()=>im.classList.toggle('zm')}
   const v=$('modal-body').querySelector('video');try{window.__mvEnhance&&window.__mvEnhance(x,id)}catch(e){console.warn(e)}
   
-  $('vw-dl').onclick=()=>downloadFile(x);
+  $('vw-dl').onclick=()=>downloadFile(x,'viewer');
   $('vw-sh').onclick=()=>openShareLink({...x,fileId:fid},role);
   if(rk>=3)$('vw-rn').onclick=async()=>{const n=(prompt('New name',x.name)||'').trim();if(!n)return;try{await updateDoc(doc(db,'files',fid),{name:n});x.name=n;$('modal-title').textContent=n;toast('Renamed','success')}catch(e){toast('Failed: '+e.message,'error')}};
   if(rk>=2){
@@ -1796,7 +1821,7 @@ window.bulk=async a=>{
     else if(a==='trash'){for(const x of topLevel(items))await setTrash(x,true);toast(items.length+' moved to trash','success')}
     else if(a==='restore'){for(const x of items)await setTrash(x,false);toast('Restored','success')}
     else if(a==='purge'){if(!await purgeItems(items))return}
-    else if(a==='download'){const fs=items.filter(i=>i.kind==='file');if(!fs.length)return toast('Select files to download','error');for(const x of fs)await downloadFile(x)}
+    else if(a==='download'){const fs=items.filter(i=>i.kind==='file');if(!fs.length)return toast('Select files to download','error');for(const x of fs)await downloadFile(x,'bulk')}
     else if(a==='rename'){const p=prompt('Name pattern ({n} = number)','File {n}');if(!p)return;let n=0;for(const x of topLevel(items)){const ext=x.kind==='file'&&/\.[^.]+$/.test(x.name||'')?x.name.match(/\.[^.]+$/)[0]:'';await renameOne(x,p.replace('{n}',++n)+ext)}toast('Renamed','success')}
     else if(a==='links'){
       const sl=items.filter(i=>i.kind==='file'||i.kind==='folder');if(!sl.length)return toast('Select files or folders to share','error');
@@ -2144,7 +2169,7 @@ window.ctxAction=async action=>{
   else if(action==='copytext'){await navigator.clipboard.writeText(item.ntype==='link'?item.url:item.content||'');toast('Copied!','success')}
   else if(action==='access')openAccessModal(item.kind==='sgroup'?fileItemOf(item):item);
   else if(action==='stopall')await stopSharing(item);
-  else if(action==='download')downloadFile(item);
+  else if(action==='download')downloadFile(item,'menu');
   else if(action==='rename')openModal('Rename',`<div class="field"><label>New Name</label><input id="rename-input" value="${esc(item.name)}"></div>`,`<button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="renameItem()">Save</button>`);
   else if(action==='move')openMoveModal([item]);
   else if(action==='copy'){
